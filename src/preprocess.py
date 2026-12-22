@@ -19,8 +19,8 @@ class PreprocessConfig:
     clahe_clip_limit: float = 2.0
     clahe_grid_size: Tuple[int, int] = (8, 8)
     threshold_method: ThresholdMethod = "otsu"
-    adaptive_block_size: int = 21
-    adaptive_c: int = 4
+    adaptive_block_size: int = 65
+    adaptive_c: int = 6
     invert: bool = False
     morph_kernel_size: int = 3
     open_iterations: int = 1

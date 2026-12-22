@@ -166,6 +166,9 @@ def main() -> None:
             "Dark particles on light background (invert)", value=default_invert
         )
         thresh_method = st.selectbox("Threshold method", ("otsu", "adaptive"))
+        adaptive_block_size = 65
+        if thresh_method == "adaptive":
+            adaptive_block_size = st.slider("Adaptive block size", 15, 151, 65, step=4)
         use_clahe = st.checkbox("Apply CLAHE lighting normalization", value=True)
         blur_kernel = st.slider("Blur kernel size", 1, 15, 5, step=2)
         min_area = st.slider("Minimum area (px)", 10, 1000, 50, step=10)
@@ -202,6 +205,7 @@ def main() -> None:
         blur_kernel=blur_kernel,
         use_clahe=use_clahe,
         threshold_method=thresh_method,
+        adaptive_block_size=adaptive_block_size,
         invert=invert,
     )
 
