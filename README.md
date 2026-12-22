@@ -1,71 +1,62 @@
 # Real-Time CV Object & Particle Size Analyzer
 
-## Problem & Goal
-In labs and industrial processes (like crystallization, pharmaceuticals, and materials testing), measuring particle counts and sizes manually from microscope or camera images is slow and inconsistent. Simple thresholding alone also struggles when lighting is uneven or when particles touch and overlap.
+A Python computer vision pipeline and interactive Streamlit dashboard for detecting, separating, and measuring particles or objects in microscope images and video streams.
 
-The goal of this project is to build a modular Python computer vision pipeline and an interactive **Streamlit** dashboard that can take optical/microscope images or video streams, accurately segment individual and overlapping particles, convert pixel measurements into real-world units (microns), and plot live Particle Size Distribution (PSD) curves with CSV export.
+## Features
+- Image preprocessing with grayscale conversion, CLAHE illumination normalization, Gaussian denoising, Otsu/adaptive thresholding, and morphological open/close cleanup.
+- Contour detection for separated particles and distance-transform Watershed segmentation for touching or overlapping clusters.
+- Optional YOLOv8-seg instance segmentation wrapper for general or complex optical scenes.
+- Per-particle geometric metrics: pixel and micron area, equivalent circular diameter, rotated aspect ratio (via cv2.minAreaRect), circularity, and D10 / D50 / D90 Particle Size Distribution (PSD) percentiles.
+- Interactive Streamlit web app with sample images, image/video upload, synthetic test generator, pixel-to-micron calibration, Plotly PSD histogram and cumulative curve, and CSV export.
 
----
-
-## Proposed Technical Approach
-
-### 1. Image Preprocessing & Classical Segmentation (OpenCV)
-- **Illumination & Noise Cleanup:** Convert frames to grayscale, apply **CLAHE** (Contrast Limited Adaptive Histogram Equalization) to handle uneven microscope lighting, and denoise using Gaussian/median blur.
-- **Mask Generation:** Use Otsu or adaptive thresholding followed by morphological opening/closing to remove dust speckles and fill small gaps inside particles.
-- **Splitting Touching Particles (Watershed):** For clumped or touching particles, compute the Euclidean distance transform on the binary mask, extract sure-foreground peaks and sure-background regions, and apply `cv2.watershed` so adjacent particles are separated rather than counted as one large blob.
-- **Noise & Edge Filtering:** Ignore tiny contours below a configurable minimum pixel area and optionally exclude particles clipped by the image border so size statistics stay accurate.
-
-### 2. Instance Segmentation for Complex Scenes (YOLOv8-seg)
-- Integrate a pre-trained **YOLOv8-seg** (`ultralytics`) segmentation model to handle overlapping objects or low-contrast optical/video scenes where classical thresholding breaks down.
-- Support switching between **OpenCV (Contours / Watershed)** and **YOLOv8-seg** in the pipeline so users can compare speed vs. accuracy on different sample types.
-- Explore testing/fine-tuning on open microscopy/particle datasets (e.g., from Roboflow Universe) if pre-trained weights need domain adaptation.
-
-### 3. Geometric Measurements & Micron Calibration
-For every detected mask or contour, compute:
-- **Area:** Pixel count converted to `µm²` using the user-defined calibration scale (`pixels per micron`).
-- **Equivalent Diameter (`d_eq`):** `sqrt(4 * Area / pi)`—standard diameter of a circle with the same area.
-- **Aspect Ratio & Orientation:** Computed using the rotated minimum-area bounding box (`cv2.minAreaRect`) so measurements remain accurate regardless of particle rotation.
-- **Circularity:** `4 * pi * Area / Perimeter^2` to help distinguish round particles from elongated crystals or remaining agglomerates.
-- **Summary Statistics:** Live particle count, mean/median size, and standard **D10, D50, and D90** PSD percentiles.
-
-### 4. Interactive Streamlit Dashboard & Real-Time Video Support
-- **Inputs:** Support single image upload, multi-image testing, and video/webcam streams (with configurable frame-skipping or resizing to keep real-time processing smooth).
-- **Controls:** Sidebar toggles for segmentation mode (`Contours`, `Watershed`, `YOLOv8-seg`), threshold/confidence sliders, minimum/maximum particle size filters, and pixel-to-micron calibration input.
-- **Live Visuals & Export:**
-  - Annotated overlay showing segmented masks/contours, particle IDs, and dimensions.
-  - Interactive **Plotly** PSD histogram and cumulative size distribution curve.
-  - Per-particle measurements table with one-click **CSV report download**.
-
----
-
-## Planned Project Structure
-
-```text
+## Project Structure
 Real-Time-CV-Object-Particle-Analyzer/
-├── app.py                  # Streamlit dashboard entry point
-├── src/
-│   ├── preprocess.py       # Grayscale, CLAHE, denoising, thresholding
-│   ├── segment_cv.py       # OpenCV contours & Watershed segmentation
-│   ├── segment_yolo.py     # YOLOv8-seg wrapper
-│   ├── metrics.py          # Area, d_eq, aspect ratio, circularity, D10/D50/D90
-│   └── calibration.py      # Pixel-to-micron conversion helpers
-├── samples/                # Sample test images (clean, noisy, overlapping)
-├── tests/                  # Unit tests using synthetic circles of known sizes
-└── requirements.txt
-```
+- app.py (Streamlit web dashboard)
+- src/preprocess.py (grayscale, CLAHE, denoising, Otsu/adaptive thresholding, morphology)
+- src/segment_cv.py (OpenCV contours, Watershed segmentation, and CLI)
+- src/segment_yolo.py (YOLOv8-seg wrapper)
+- src/calibration.py (pixel-to-micron conversions)
+- src/metrics.py (particle geometry, D10/D50/D90 PSD summary, table and CSV export)
+- src/plotting.py (Plotly histogram, cumulative PSD curve, CSV bytes helper)
+- src/video_utils.py (video frame sampling and FPS telemetry)
+- src/synthetic.py (synthetic separated, overlapping, gradient, and crystal sample generators)
+- src/evaluate.py (batch evaluation across 6 diverse test samples)
+- samples/ (6 test images covering clean, overlapping, noisy, gradient, crystal, and mixed cases)
+- tests/ (25 pytest unit and integration checks)
+- packages.txt and .streamlit/config.toml (Streamlit Cloud setup)
 
----
+## Quick Start (Local)
 
-## Milestones & Validation Plan
-1. **Week 1 — OpenCV Contours Baseline:** Build preprocessing + `findContours` script for clean images, outputting count, bounding boxes, and pixel areas. Verify math using synthetic images with known circle radii.
-2. **Week 2 — Overlapping Particle Segmentation:** Implement Watershed splitting and `YOLOv8-seg` inference; compute full per-particle geometric metrics (`Area`, `d_eq`, `Aspect Ratio`, `Circularity`).
-3. **Week 3 — Streamlit Dashboard & PSD Analytics:** Connect the pipeline to Streamlit with live calibration, Plotly PSD histogram + cumulative curve, and CSV export.
-4. **Week 4 — Testing, Deployment & Demo:** Benchmark and document failure cases across 5–10 diverse images (noisy, uneven lighting, dense overlap), deploy on **Streamlit Cloud**, and record a 2-minute walkthrough demo.
+1. Create a virtual environment and install dependencies:
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
 
----
+2. Launch the Streamlit dashboard:
+   streamlit run app.py
 
-## Tech Stack
-- **Language:** Python 3.10+
-- **Computer Vision & DL:** OpenCV (`opencv-python`), Ultralytics (`YOLOv8-seg`), NumPy
-- **Analytics & UI:** Streamlit, Plotly, Matplotlib, Pandas
-- **Testing:** `pytest`
+3. Or run from the command line:
+   python -m src.segment_cv --image samples/sample_overlapping.png --mode watershed --invert --ppm 2.5 --csv-out outputs/report.csv
+
+4. Run tests and the 6-sample evaluation benchmark:
+   pytest -v
+   python -m src.evaluate
+
+## Evaluation Results Across 6 Diverse Samples (at 2.5 px/um)
+- sample_separated.png (contours/otsu): 8 / 8 detected, D50 = 15.56 um, Mean AR = 1.00, 6.5 ms
+- sample_overlapping.png (watershed/otsu): 8 / 8 detected, D50 = 20.95 um, Mean AR = 1.07, 27.7 ms
+- sample_uneven_lighting.png (contours/adaptive): 7 / 7 detected, D50 = 15.76 um, Mean AR = 1.01, 7.4 ms
+- sample_high_noise.png (contours/otsu): 6 / 6 detected, D50 = 18.81 um, Mean AR = 1.03, 3.1 ms
+- sample_elongated_crystals.png (contours/otsu): 6 / 6 detected, D50 = 16.04 um, Mean AR = 3.70, 3.4 ms
+- sample_dense_mixed.png (watershed/otsu, border excluded): 7 / 7 detected, D50 = 19.62 um, Mean AR = 1.06, 28.3 ms
+
+## Known Limitations
+- Heavily fused particles whose overlap center is thicker than individual particle lobes cannot be split by distance-transform peaks alone and need instance segmentation or shape priors.
+- Severe uneven lighting causes global Otsu thresholding to fail unless CLAHE or adaptive thresholding (with a block size larger than particle diameter) is used.
+- Default YOLOv8-seg weights (yolov8n-seg.pt) are trained on COCO everyday objects, so specialized microscope crystals require fine-tuning on domain data.
+- Micron measurements depend on an accurate user-provided pixels-per-micron or scale-bar calibration value.
+- Video processing analyzes sampled frames independently rather than tracking persistent particle IDs across frames.
+
+## Deployment & Demo
+- Live Streamlit App: Add your Streamlit Cloud URL here after deploying app.py from GitHub
+- 2-Minute Demo Video: Add your demo recording link here
